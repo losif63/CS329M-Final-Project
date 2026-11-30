@@ -30,7 +30,7 @@ import torch
 from sklearn.metrics import average_precision_score
 from torch import nn
 from torch.utils.data import DataLoader
-from transformers import AutoModel, AutoTokenizer, get_linear_schedule_with_warmup
+from transformers import AutoConfig, AutoModel, AutoTokenizer, get_linear_schedule_with_warmup
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data import collate, load_chunks  # noqa: E402
@@ -38,9 +38,14 @@ from metrics import best_f1_threshold, evaluate  # noqa: E402
 
 
 class SpanClassifier(nn.Module):
-    def __init__(self, model_name: str, dropout: float = 0.1):
+    def __init__(self, model_name: str, dropout: float = 0.1, pretrained: bool = True):
+        """pretrained=False builds the encoder with random weights, for loading a trained checkpoint over it."""
         super().__init__()
-        self.encoder = AutoModel.from_pretrained(model_name, attn_implementation="sdpa")
+        if pretrained:
+            self.encoder = AutoModel.from_pretrained(model_name, attn_implementation="sdpa")
+        else:
+            config = AutoConfig.from_pretrained(model_name)
+            self.encoder = AutoModel.from_config(config, attn_implementation="sdpa")
         hidden = self.encoder.config.hidden_size
         self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(2 * hidden, 256), nn.GELU(),
                                   nn.Dropout(dropout), nn.Linear(256, 1))
@@ -119,6 +124,8 @@ def main() -> None:
     parser.add_argument("--head-lr", type=float, default=1e-3)
     parser.add_argument("--easy-fraction", type=float, default=0.2)
     parser.add_argument("--repo-cap", type=float, default=0.05)
+    parser.add_argument("--sentence-only", action="store_true",
+                        help="ablation: encode each sentence alone, without its comment or the code around it")
     parser.add_argument("--grad-checkpointing", action="store_true", help="save GPU memory at ~30%% more time")
     parser.add_argument("--limit-train", type=int, help="use only this many training chunks (timing tests)")
     parser.add_argument("--limit-val", type=int, help="evaluate on only this many val chunks")
@@ -141,8 +148,8 @@ def main() -> None:
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     pad_id = tokenizer.pad_token_id
-    train_chunks = load_chunks("train", args.max_tokens, tokenizer, args.model)[:args.limit_train]
-    val_chunks = load_chunks("val", args.max_tokens, tokenizer, args.model)[:args.limit_val]
+    train_chunks = load_chunks("train", args.max_tokens, tokenizer, args.model, args.sentence_only)[:args.limit_train]
+    val_chunks = load_chunks("val", args.max_tokens, tokenizer, args.model, args.sentence_only)[:args.limit_val]
     slop_weight = attach_weights(train_chunks, args.repo_cap, args.easy_fraction)
     print(f"device {device}, fp16 {fp16}; {len(train_chunks):,} train chunks, {len(val_chunks):,} val chunks; "
           f"slop weight {slop_weight:.1f}", flush=True)

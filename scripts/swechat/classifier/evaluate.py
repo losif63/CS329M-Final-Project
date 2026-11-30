@@ -98,7 +98,7 @@ def main() -> None:
     results = {"run": str(args.run), "checkpoint_epoch": best["epoch"], "threshold": threshold}
     scored = []
     for split in args.splits:
-        chunks = load_chunks(split, config["max_tokens"], tokenizer, config["model"])
+        chunks = load_chunks(split, config["max_tokens"], tokenizer, config["model"], config.get("sentence_only", False))
         df = predict(model, chunks, device, 2 * config["batch_size"], tokenizer.pad_token_id, fp16)
         df = df.merge(meta, on="comment_id")
         df["predicted"] = df.score >= threshold
