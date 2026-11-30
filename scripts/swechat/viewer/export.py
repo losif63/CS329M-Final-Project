@@ -10,6 +10,12 @@ agent work as one-line stubs). A comment's conversation is items[:item_end], wit
 spans its write turn clipped to the part before it, so every comment sees its whole session prefix.
 
 Usage: python scripts/swechat/viewer/export.py [--db DIR] [--out DIR] [--max-text-chars 20000]
+                                              [--only-slop | --focus missed|false_alarm] [--title TITLE]
+
+--focus keeps only comments with a sentence where the keyword regex (markers.py) and the label disagree, and opens
+each comment on the first such sentence:
+    missed       labeled slop, no keyword hit
+    false_alarm  keyword hit, labeled not_slop
 """
 
 from __future__ import annotations
@@ -36,6 +42,16 @@ DB = ROOT / "data/swechat/db"
 HERE = Path(__file__).resolve().parent
 LABEL_CHARS = 90
 
+# --focus views: sentences where the keyword regex and the label disagree
+FOCUS = {
+    "missed": {"test": lambda x: x.get("lab") == "slop" and not x["kw"],
+               "title": "slop the keyword filter missed",
+               "describe": "labeled slop but not matched by the keyword regex"},
+    "false_alarm": {"test": lambda x: x.get("lab") == "not_slop" and x["kw"],
+                    "title": "keyword hits that are not slop",
+                    "describe": "matched by the keyword regex but labeled not slop"},
+}
+
 
 def sentence_span(full: str, sent: str, start: int) -> tuple[int, int] | None:
     """Locate a sentence inside the full comment text, tolerating re-wrapped whitespace."""
@@ -59,6 +75,8 @@ def main() -> None:
                     help="cap for a single text turn in the viewer (pasted logs can be huge)")
     ap.add_argument("--only-slop", action="store_true",
                     help="keep only comments with at least one slop sentence (and the sessions they need)")
+    ap.add_argument("--focus", choices=sorted(FOCUS), default=None,
+                    help="keep only comments where the keyword regex and the label disagree (see above)")
     ap.add_argument("--title", default=None, help="Space title for README.md (default: the one in space_README.md)")
     ap.add_argument("--labels", type=Path, default=None,
                     help="label table from labeling/finalize.py (default: the newest db/label_*.parquet, if any)")
@@ -90,11 +108,15 @@ def main() -> None:
         if span:
             c["_cursor"] = span[1]
         c["sentences"].append({"id": cid, "text": sent, "line_start": l0, "line_end": l1,
-                               "span": list(span) if span else None, **labels.get(cid, {})})
+                               "span": list(span) if span else None, "kw": int(bool(MARKER_RE.search(sent))),
+                               **labels.get(cid, {})})
+    if (args.only_slop or args.focus) and not labels:
+        raise SystemExit("--only-slop / --focus need a label table (labeling/finalize.py)")
     if args.only_slop:
-        if not labels:
-            raise SystemExit("--only-slop needs a label table (labeling/finalize.py)")
         comments = {k: c for k, c in comments.items() if any(x.get("lab") == "slop" for x in c["sentences"])}
+    if args.focus:
+        wanted = FOCUS[args.focus]["test"]
+        comments = {k: c for k, c in comments.items() if any(wanted(x) for x in c["sentences"])}
     by_session: dict[str, list[dict]] = defaultdict(list)
     for c in comments.values():
         c.pop("_cursor")
@@ -173,7 +195,8 @@ def main() -> None:
         "sessions": session_ids, "comments": index,
         "n_sentences": sum(len(c["sentences"]) for c in ordered),
         "n_slop": sum(x.get("lab") == "slop" for c in ordered for x in c["sentences"]),
-        "only_slop": bool(args.only_slop), "stats": stats}) + ";\n")
+        "only_slop": bool(args.only_slop), "focus": args.focus,
+        "stats": stats}) + ";\n")
     shutil.copy(HERE / "index.html", args.out / "index.html")
     readme = (HERE / "space_README.md").read_text()
     if args.title:
@@ -182,6 +205,11 @@ def main() -> None:
         readme = readme.replace("# Slop Comment Viewer", "# Slop Comment Viewer (slop only)", 1) + (
             "\nThis Space shows only comments with at least one sentence labeled slop (rulebook "
             f"{label_path.stem.split('_', 1)[-1]}); each opens on its first slop sentence with the judge's rationale.\n")
+    if args.focus:
+        readme = readme.replace("# Slop Comment Viewer", f"# Slop Comment Viewer ({FOCUS[args.focus]['title']})", 1) + (
+            f"\nThis Space shows only comments with a sentence that is {FOCUS[args.focus]['describe']} (labels: "
+            f"rulebook {label_path.stem.split('_', 1)[-1]}; keywords: scripts/swechat/markers.py). Each comment opens "
+            "on the first such sentence with its label details.\n")
     (args.out / "README.md").write_text(readme)
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file()) / 1e6
     print(f"{len(ordered)} comments, {sum(len(c['sentences']) for c in ordered)} sentences ({n_unplaced} not located), "

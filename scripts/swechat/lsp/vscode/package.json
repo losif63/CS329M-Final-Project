@@ -1,0 +1,50 @@
+{
+  "name": "slop-detector",
+  "displayName": "Slop Comment Detector",
+  "description": "Underlines Python comment sentences that depend on an AI agent's authoring session (CS329M).",
+  "version": "0.1.0",
+  "publisher": "cs329m",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/losif63/CS329N" },
+  "engines": { "vscode": "^1.91.0" },
+  "categories": ["Linters"],
+  "activationEvents": ["onLanguage:python"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "slopDetector.restart", "title": "Slop Detector: Restart Server" }
+    ],
+    "configuration": {
+      "title": "Slop Comment Detector",
+      "properties": {
+        "slopDetector.pythonPath": {
+          "type": "string",
+          "default": "~/anaconda3/envs/cs329/bin/python",
+          "description": "Python interpreter with torch, transformers and pygls installed."
+        },
+        "slopDetector.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to server.py. Empty: next to this extension's folder, else ~/Desktop/CS329N/scripts/swechat/lsp/server.py."
+        },
+        "slopDetector.threshold": {
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Sentences scoring at least this are reported as warnings (underlined)."
+        },
+        "slopDetector.hintThreshold": {
+          "type": "number",
+          "default": 0.3,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Sentences scoring at least this (but below the threshold) are reported as faint hints."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  }
+}

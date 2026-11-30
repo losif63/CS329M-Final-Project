@@ -55,8 +55,11 @@ def chunk_file(token_ids: list[int], spans: list[tuple[int, int]], max_tokens: i
     return chunks
 
 
-def build_chunks(split: str, max_tokens: int, tokenizer) -> list[dict]:
-    """All chunks of one split ("train", "val", "test" or "pilot_holdout")."""
+def build_chunks(split: str, max_tokens: int, tokenizer, sentence_only: bool = False) -> list[dict]:
+    """All chunks of one split ("train", "val", "test" or "pilot_holdout").
+
+    sentence_only=True is the no-context ablation: every sentence becomes its own chunk holding only its own tokens.
+    """
     files = pd.read_parquet(DATA / "inputs.parquet")
     meta = pd.read_parquet(OUT / "split.parquet", columns=["comment_id", "repo_id", "source"])
     repo_of = dict(zip(meta.comment_id, meta.repo_id))
@@ -73,8 +76,14 @@ def build_chunks(split: str, max_tokens: int, tokenizer) -> list[dict]:
         offsets = np.array(encoded["offset_mapping"]).reshape(-1, 2)
         spans = [token_span(offsets, s["start"], s["end"]) for s in sentences]
 
-        for start, members in chunk_file(token_ids, spans, max_tokens):
+        if sentence_only:
+            groups = [(spans[j][0], [j]) for j in range(len(spans))]
+        else:
+            groups = chunk_file(token_ids, spans, max_tokens)
+        for start, members in groups:
             window = token_ids[start:start + room]
+            if sentence_only:  # cut the window at the sentence's end
+                window = window[:spans[members[0]][1] - start]
             chunk_spans = []
             for j in members:  # shift into the window, +1 for [CLS]; clip sentences longer than the window
                 first = max(spans[j][0] - start, 0) + 1
@@ -91,12 +100,13 @@ def build_chunks(split: str, max_tokens: int, tokenizer) -> list[dict]:
     return chunks
 
 
-def load_chunks(split: str, max_tokens: int, tokenizer, model_name: str) -> list[dict]:
+def load_chunks(split: str, max_tokens: int, tokenizer, model_name: str, sentence_only: bool = False) -> list[dict]:
     """build_chunks with an on-disk cache."""
-    cache = DATA / "cache" / f"{model_name.replace('/', '_')}_{max_tokens}_{split}.pt"
+    mode = "_sentence" if sentence_only else ""
+    cache = DATA / "cache" / f"{model_name.replace('/', '_')}_{max_tokens}{mode}_{split}.pt"
     if cache.exists():
         return torch.load(cache)
-    chunks = build_chunks(split, max_tokens, tokenizer)
+    chunks = build_chunks(split, max_tokens, tokenizer, sentence_only)
     cache.parent.mkdir(parents=True, exist_ok=True)
     torch.save(chunks, cache)
     return chunks
