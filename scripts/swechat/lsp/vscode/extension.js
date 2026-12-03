@@ -13,25 +13,43 @@ function expandHome(p) {
   return p.startsWith("~") ? path.join(os.homedir(), p.slice(1)) : p;
 }
 
-// When run from the repository the server sits next to this folder; an installed copy uses the repository path.
-const SERVER_CANDIDATES = [
-  path.join(__dirname, "..", "server.py"),
-  path.join(os.homedir(), "Desktop", "CS329N", "scripts", "swechat", "lsp", "server.py"),
-];
-
+// Run from a clone of the repository, the server sits next to this folder; an installed copy needs serverPath.
 function findServer(configured) {
   if (configured) {
     return expandHome(configured);
   }
-  return SERVER_CANDIDATES.find((p) => fs.existsSync(p));
+  const besideExtension = path.join(__dirname, "..", "server.py");
+  return fs.existsSync(besideExtension) ? besideExtension : undefined;
+}
+
+// The configured interpreter, else the one selected in the Python extension, else python3 (python on Windows).
+function findPython(configured) {
+  if (configured) {
+    return expandHome(configured);
+  }
+  const selected = vscode.workspace.getConfiguration("python").get("defaultInterpreterPath");
+  if (selected && selected !== "python") {
+    return expandHome(selected);
+  }
+  return process.platform === "win32" ? "python" : "python3";
 }
 
 function createClient() {
   const config = vscode.workspace.getConfiguration("slopDetector");
-  const python = expandHome(config.get("pythonPath"));
+  const python = findPython(config.get("pythonPath"));
   const server = findServer(config.get("serverPath"));
   if (!server || !fs.existsSync(server)) {
-    vscode.window.showErrorMessage("Slop Detector: server.py not found. Set slopDetector.serverPath in Settings.");
+    vscode.window
+      .showErrorMessage(
+        "Slop Detector: server.py not found. Set Slop Detector › Server Path to scripts/swechat/lsp/server.py " +
+          "in your clone of the project repository.",
+        "Open Settings",
+      )
+      .then((choice) => {
+        if (choice) {
+          vscode.commands.executeCommand("workbench.action.openSettings", "slopDetector");
+        }
+      });
     return undefined;
   }
   const serverOptions = { command: python, args: [server] };
