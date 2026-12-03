@@ -1,0 +1,12 @@
+# Runtime requirements for the slop detector's editor tools (server.py) and the predictor (demo/predictor.py).
+# Python 3.10 or newer. On Linux, install the CPU-only torch first to skip the large CUDA download:
+#     pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.4
+transformers>=4.48        # ModernBERT support
+huggingface_hub           # downloads the model from CS329M/SlopCommentClassifier
+pygls>=2.0                # language server
+numpy
+pandas
+duckdb
+scikit-learn
+pysbd==0.3.4              # sentence splitting, same version as the training data

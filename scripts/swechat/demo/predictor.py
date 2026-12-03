@@ -15,7 +15,8 @@ Uses the same steps that built the training data, so the model sees inputs shape
        one score from the classifier (train.SpanClassifier).
 
 The model folder holds weights.pt (half precision, to keep it small) and config.json (base model name, context
-length, and the threshold chosen on the validation set). Inference runs in full precision on CPU or GPU.
+length, and the threshold chosen on the validation set). Inference runs in full precision on CPU or GPU. Without a
+local copy, the model is downloaded once from https://huggingface.co/CS329M/SlopCommentClassifier and cached.
 """
 
 from __future__ import annotations
@@ -43,6 +44,18 @@ from sentences import split_comment  # noqa: E402
 from train import SpanClassifier  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 
+HF_REPO = "CS329M/SlopCommentClassifier"
+LOCAL_MODEL = HERE.parents[2] / "data/swechat/classifier/demo_model"  # the copy in the project repository, if any
+
+
+def resolve_model_dir(model_dir: str | Path | None = None) -> Path:
+    """The model folder to load: the given one, else the repository's local copy, else a download from the Hub."""
+    for candidate in (model_dir, LOCAL_MODEL):
+        if candidate and (Path(candidate) / "weights.pt").exists():
+            return Path(candidate)
+    from huggingface_hub import snapshot_download  # cached under ~/.cache/huggingface after the first download
+    return Path(snapshot_download(HF_REPO, allow_patterns=["weights.pt", "config.json"]))
+
 
 class UnsupportedFile(ValueError):
     """The file's extension is not one of the languages the comment extractor handles."""
@@ -60,8 +73,8 @@ class Sentence:
 
 
 class SlopPredictor:
-    def __init__(self, model_dir: str | Path, batch_size: int = 4):
-        model_dir = Path(model_dir)
+    def __init__(self, model_dir: str | Path | None = None, batch_size: int = 4):
+        model_dir = resolve_model_dir(model_dir)
         self.config = json.loads((model_dir / "config.json").read_text())
         self.threshold = float(self.config["threshold"])
         self.max_tokens = int(self.config["max_tokens"])
@@ -131,8 +144,8 @@ class SlopPredictor:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("file", type=Path)
-    parser.add_argument("--model", type=Path,
-                        default=HERE.parents[2] / "data/swechat/classifier/demo_model")
+    parser.add_argument("--model", type=Path, default=None,
+                        help=f"model folder (default: the repository's copy, else downloaded from {HF_REPO})")
     args = parser.parse_args()
 
     predictor = SlopPredictor(args.model)

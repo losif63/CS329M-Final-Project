@@ -8,7 +8,8 @@ demo/predictor.py the web demo uses), and reports them as diagnostics:
     score >= hint_threshold   a hint (editors draw it faintly), for borderline sentences
 
 Thresholds can be set by the editor through initializationOptions: {"threshold": 0.5, "hintThreshold": 0.3}.
-The model folder defaults to data/swechat/classifier/demo_model; set SLOP_MODEL_DIR to use another.
+The model is the repository's local copy (data/swechat/classifier/demo_model) if present, else it is downloaded once
+from https://huggingface.co/CS329M/SlopCommentClassifier; set SLOP_MODEL_DIR to use another folder.
 
 Files are scored when opened or saved, and 0.8 s after the last edit. The model loads in the background when the
 server starts (about 10-20 s); files opened before then are scored as soon as it is ready.
@@ -31,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "demo"))
 from predictor import SlopPredictor  # noqa: E402
 
-MODEL_DIR = Path(os.environ.get("SLOP_MODEL_DIR", HERE.parents[2] / "data/swechat/classifier/demo_model"))
+MODEL_DIR = os.environ.get("SLOP_MODEL_DIR")  # None: local copy, else download (predictor.resolve_model_dir)
 DEBOUNCE_SECONDS = 0.8
 SOURCE = "slop-detector"
 
