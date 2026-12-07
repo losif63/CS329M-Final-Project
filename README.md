@@ -42,9 +42,16 @@ vim.lsp.config("slop_detector", {
 vim.lsp.enable("slop_detector")
 ```
 
-**2b. VS Code**: download `slop-detector-0.2.0.vsix` from the repository's Releases page, then
-`code --install-extension slop-detector-0.2.0.vsix` (or Extensions → ⋯ → Install from VSIX). In Settings, search
-"Slop Detector" and set:
+**2b. VS Code**: install the extension from this repository's
+[v0.2.0 release](https://github.com/losif63/CS329M-Final-Project/releases/tag/v0.2.0) (it is not on the Marketplace):
+
+```bash
+curl -L -o slop-detector.vsix \
+  https://github.com/losif63/CS329M-Final-Project/releases/download/v0.2.0/slop-detector-0.2.0.vsix
+code --install-extension slop-detector.vsix
+```
+
+(or download the `.vsix` and use Extensions → ⋯ → Install from VSIX). Then, in Settings, search "Slop Detector" and set:
 
 - **Python Path**: `/path/to/CS329M-Final-Project/.venv/bin/python`
 - **Server Path**: `/path/to/CS329M-Final-Project/scripts/swechat/lsp/server.py`
