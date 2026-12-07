@@ -1,8 +1,1 @@
 data/**
-
-# Exception: the demo model's weights (299 MB, stored with Git LFS; see .gitattributes).
-# Each parent folder must be re-included for git to look inside data/.
-!data/swechat/
-!data/swechat/classifier/
-!data/swechat/classifier/demo_model/
-!data/swechat/classifier/demo_model/weights.pt

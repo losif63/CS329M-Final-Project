@@ -2,10 +2,10 @@
   "name": "slop-detector",
   "displayName": "Slop Comment Detector",
   "description": "Underlines Python comment sentences that depend on an AI agent's authoring session (CS329M).",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "cs329m",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/losif63/CS329N" },
+  "repository": { "type": "git", "url": "https://github.com/losif63/CS329M-Final-Project" },
   "engines": { "vscode": "^1.91.0" },
   "categories": ["Linters"],
   "activationEvents": ["onLanguage:python"],
@@ -19,13 +19,13 @@
       "properties": {
         "slopDetector.pythonPath": {
           "type": "string",
-          "default": "~/anaconda3/envs/cs329/bin/python",
-          "description": "Python interpreter with torch, transformers and pygls installed."
+          "default": "",
+          "description": "Python interpreter with the detector's requirements installed (requirements-lsp.txt). Empty: the interpreter selected in the Python extension, else python3 (python on Windows)."
         },
         "slopDetector.serverPath": {
           "type": "string",
           "default": "",
-          "description": "Path to server.py. Empty: next to this extension's folder, else ~/Desktop/CS329N/scripts/swechat/lsp/server.py."
+          "description": "Path to scripts/swechat/lsp/server.py in your clone of the project repository. Empty: the server.py next to this extension's folder (when run from a clone)."
         },
         "slopDetector.threshold": {
           "type": "number",
